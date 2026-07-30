@@ -73,13 +73,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Stressmetrics - Wafer Bow & Thin-Film Stress Calculator" },
+      { title: "Stressmapper - Wafer Bow & Thin-Film Stress Calculator" },
       {
         name: "description",
         content: "Standalone wafer map spherical fit and Stoney thin-film stress analysis tool.",
       },
-      { name: "author", content: "Stressmetrics" },
-      { property: "og:title", content: "Stressmetrics - Wafer Bow & Thin-Film Stress Calculator" },
+      { name: "author", content: "Stressmapper" },
+      { property: "og:title", content: "Stressmapper - Wafer Bow & Thin-Film Stress Calculator" },
       {
         property: "og:description",
         content: "Standalone wafer map spherical fit and Stoney thin-film stress analysis tool.",

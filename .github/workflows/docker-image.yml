@@ -33,4 +33,4 @@ jobs:
           file: ./Dockerfile
           push: true
           platforms: linux/amd64 #,linux/arm64
-          tags: ghcr.io/${{ github.repository_owner }}/stressmetrics:latest
+          tags: ghcr.io/${{ github.repository_owner }}/stressmapper:latest

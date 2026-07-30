@@ -1,4 +1,4 @@
-# Stressmetrics
+# Stressmapper
 
 Wafer map spherical fit and Stoney thin-film stress analysis application.
 

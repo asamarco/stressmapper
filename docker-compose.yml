@@ -1,11 +1,11 @@
 version: "3.8"
 
 services:
-  stressmetrics:
+  stressmapper:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: stressmetrics
+    container_name: stressmapper
     ports:
       - "3000:3000"
     environment:
