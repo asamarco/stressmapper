@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 100" width="100%" height="100%">
+  <style>
+    .math-text {
+      font-family: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', 'Times New Roman', serif;
+      fill: #000000; /* Solid Black */
+    }
+    .math-line {
+      stroke: #000000; /* Solid Black */
+      stroke-width: 2;
+      stroke-linecap: round;
+    }
+  </style>
+
+  <!-- LHS: σ_f = -->
+  <text x="15" y="58" font-size="28" font-style="italic" class="math-text">σ</text>
+  <text x="31" y="66" font-size="18" font-style="normal" class="math-text">f</text>
+  <text x="52" y="58" font-size="26" font-style="normal" class="math-text">=</text>
+
+  <!-- Fraction 1: E_s / (1 - ν_s) -->
+  <line x1="80" y1="50" x2="155" y2="50" class="math-line" />
+  <!-- Numerator: E_s -->
+  <text x="107" y="36" font-size="24" font-style="italic" class="math-text">E</text>
+  <text x="122" y="42" font-size="16" font-style="normal" class="math-text">s</text>
+  <!-- Denominator: 1 - ν_s -->
+  <text x="88" y="78" font-size="22" font-style="normal" class="math-text">1</text>
+  <text x="102" y="78" font-size="22" font-style="normal" class="math-text">−</text>
+  <text x="122" y="78" font-size="22" font-style="italic" class="math-text">ν</text>
+  <text x="135" y="83" font-size="15" font-style="normal" class="math-text">s</text>
+
+  <!-- Multiplication Dot -->
+  <text x="170" y="58" font-size="26" class="math-text">·</text>
+
+  <!-- Fraction 2: h_s^2 / 6 h_f -->
+  <line x1="188" y1="50" x2="248" y2="50" class="math-line" />
+  <!-- Numerator: h_s^2 -->
+  <text x="205" y="36" font-size="24" font-style="italic" class="math-text">h</text>
+  <text x="218" y="42" font-size="15" font-style="normal" class="math-text">s</text>
+  <text x="218" y="24" font-size="15" font-style="normal" class="math-text">2</text>
+  <!-- Denominator: 6 h_f -->
+  <text x="203" y="78" font-size="22" font-style="normal" class="math-text">6</text>
+  <text x="218" y="78" font-size="22" font-style="italic" class="math-text">h</text>
+  <text x="230" y="83" font-size="15" font-style="normal" class="math-text">f</text>
+
+  <!-- Left Parenthesis -->
+  <path d="M 262,12 C 250,32 250,68 262,88" fill="none" class="math-line" stroke-width="2.2" />
+
+  <!-- Fraction 3a: 1 / R_post -->
+  <line x1="278" y1="50" x2="352" y2="50" class="math-line" />
+  <text x="310" y="36" font-size="22" font-style="normal" class="math-text">1</text>
+  <text x="290" y="78" font-size="22" font-style="italic" class="math-text">R</text>
+  <text x="305" y="83" font-size="15" font-style="normal" class="math-text">post</text>
+
+  <!-- Minus Sign -->
+  <text x="366" y="58" font-size="24" font-style="normal" class="math-text">−</text>
+
+  <!-- Fraction 3b: 1 / R_pre -->
+  <line x1="388" y1="50" x2="455" y2="50" class="math-line" />
+  <text x="417" y="36" font-size="22" font-style="normal" class="math-text">1</text>
+  <text x="399" y="78" font-size="22" font-style="italic" class="math-text">R</text>
+  <text x="414" y="83" font-size="15" font-style="normal" class="math-text">pre</text>
+
+  <!-- Right Parenthesis -->
+  <path d="M 468,12 C 480,32 480,68 468,88" fill="none" class="math-line" stroke-width="2.2" />
+</svg>

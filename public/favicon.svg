@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <!-- Radial gradient simulating the rainbow stress map -->
+    <radialGradient id="rainbowMap" cx="45%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#00188f" />    <!-- Deep Blue (Center minimum) -->
+      <stop offset="25%" stop-color="#00bcf2" />   <!-- Cyan -->
+      <stop offset="50%" stop-color="#55c934" />   <!-- Green -->
+      <stop offset="75%" stop-color="#ff8c00" />   <!-- Orange -->
+      <stop offset="92%" stop-color="#e81123" />   <!-- Red -->
+      <stop offset="100%" stop-color="#fae3e3" />  <!-- Faded edge/White -->
+    </radialGradient>
+  </defs>
+  
+  <!-- The Wafer Map -->
+  <circle cx="50" cy="50" r="48" fill="url(#rainbowMap)" />
+  
+  <!-- Subtle dark border to ensure it pops against light or dark browser themes -->
+  <circle cx="50" cy="50" r="48" fill="none" stroke="#1e293b" stroke-width="3" />
+</svg>
