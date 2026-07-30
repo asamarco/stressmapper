@@ -27,8 +27,8 @@ ENV NITRO_PORT=3000
 ENV PORT=3000
 
 # Copy built server and static output
-COPY --from=build /app/.output ./.output
+COPY --from=build /app/dist ./dist
 
 EXPOSE 3000
 
-CMD ["node", ".output/server/index.mjs"]
+CMD ["node", "dist/server/server.js"]
