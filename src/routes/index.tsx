@@ -965,6 +965,28 @@ function HeatMap({
     };
   }, [points]);
 
+  /**
+   * Typical site-to-site spacing (median nearest-neighbour distance). Sets the
+   * width of the smoothing kernel so the interpolation blends over roughly one
+   * inter-point distance instead of collapsing onto each measured site.
+   */
+  const spacing = useMemo(() => {
+    if (points.length < 2) return 1;
+    const nn: number[] = [];
+    for (let i = 0; i < points.length; i++) {
+      let best = Infinity;
+      for (let j = 0; j < points.length; j++) {
+        if (i === j) continue;
+        const d2 = (points[i].x - points[j].x) ** 2 + (points[i].y - points[j].y) ** 2;
+        if (d2 < best) best = d2;
+      }
+      if (Number.isFinite(best)) nn.push(Math.sqrt(best));
+    }
+    if (nn.length === 0) return 1;
+    nn.sort((a, b) => a - b);
+    return nn[Math.floor(nn.length / 2)] || 1;
+  }, [points]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || points.length === 0) return;
@@ -977,6 +999,16 @@ function HeatMap({
     const srange = smax - smin || 1;
     const pad = 8;
     const rpx = N / 2 - pad;
+
+    // Moving least-squares: at every pixel fit a LOCAL PLANE
+    //   v ≈ c0 + c1·dx + c2·dy
+    // to the measured sites, weighted by a Gaussian kernel of width sigma.
+    // A plane fit (instead of inverse-distance averaging) makes the value vary
+    // linearly between neighbouring sites, which removes the abrupt colour
+    // steps that appear with sparse 41-point reflectometry maps.
+    const sigma = spacing * 0.85;
+    const twoSigma2 = 2 * sigma * sigma;
+
     for (let py = 0; py < N; py++) {
       for (let px = 0; px < N; px++) {
         const dx = px - N / 2;
@@ -990,25 +1022,53 @@ function HeatMap({
           img.data[idx + 3] = 0;
           continue;
         }
-        const dxData = (dx / rpx) * wr;
-        const dyData = -(dy / rpx) * wr;
-        const xData = cxData + dxData;
-        const yData = cyData + dyData;
-        let num = 0;
-        let den = 0;
-        let exact = -1;
+        const xData = cxData + (dx / rpx) * wr;
+        const yData = cyData - (dy / rpx) * wr;
+
+        // Weighted normal equations for [1, dx, dy] (symmetric 3×3 system).
+        let m00 = 0, m01 = 0, m02 = 0, m11 = 0, m12 = 0, m22 = 0;
+        let b0 = 0, b1 = 0, b2 = 0;
+        let wsum = 0;
+        let vsum = 0;
         for (let k = 0; k < points.length; k++) {
           const p = points[k];
-          const d2 = (p.x - xData) ** 2 + (p.y - yData) ** 2;
-          if (d2 < 1e-8) {
-            exact = k;
-            break;
-          }
-          const w = 1 / (d2 * d2);
-          num += w * p.value;
-          den += w;
+          const ex = p.x - xData;
+          const ey = p.y - yData;
+          const d2 = ex * ex + ey * ey;
+          const w = Math.exp(-d2 / twoSigma2) + 1e-9 / (1 + d2);
+          wsum += w;
+          vsum += w * p.value;
+          m00 += w;
+          m01 += w * ex;
+          m02 += w * ey;
+          m11 += w * ex * ex;
+          m12 += w * ex * ey;
+          m22 += w * ey * ey;
+          b0 += w * p.value;
+          b1 += w * ex * p.value;
+          b2 += w * ey * p.value;
         }
-        const s = exact >= 0 ? points[exact].value : num / den;
+
+        // Solve the 3×3 system by Cramer's rule; c0 is the value at the pixel
+        // (the local coordinates are centred on the pixel, so dx = dy = 0).
+        const det =
+          m00 * (m11 * m22 - m12 * m12) -
+          m01 * (m01 * m22 - m12 * m02) +
+          m02 * (m01 * m12 - m11 * m02);
+        let s: number;
+        if (Math.abs(det) > 1e-12) {
+          const c0 =
+            b0 * (m11 * m22 - m12 * m12) -
+            m01 * (b1 * m22 - m12 * b2) +
+            m02 * (b1 * m12 - m11 * b2);
+          s = c0 / det;
+        } else {
+          s = vsum / (wsum || 1);
+        }
+        // Keep the extrapolated plane inside the measured value range.
+        if (s < smin) s = smin;
+        else if (s > smax) s = smax;
+
         const t = (s - smin) / srange;
         const [r, g, b] = jet(t);
         img.data[idx] = r;
@@ -1023,7 +1083,7 @@ function HeatMap({
     ctx.strokeStyle = "#334155";
     ctx.lineWidth = 1.5;
     ctx.stroke();
-  }, [points, cxData, cyData, wr, smin, smax]);
+  }, [points, cxData, cyData, wr, smin, smax, spacing]);
 
   async function copyImage() {
     const src = canvasRef.current;
