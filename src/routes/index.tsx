@@ -936,6 +936,7 @@ function HeatMap({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showPoints, setShowPoints] = useState(true);
   const size = 480;
 
   const { xmin, xmax, ymin, ymax, smin, smax, cxData, cyData, wr } = useMemo(() => {
@@ -1083,7 +1084,31 @@ function HeatMap({
     ctx.strokeStyle = "#334155";
     ctx.lineWidth = 1.5;
     ctx.stroke();
-  }, [points, cxData, cyData, wr, smin, smax, spacing]);
+
+    // Optional overlay: the measured sites themselves, as small black dots with
+    // their numeric value printed just above in a small, unobtrusive font.
+    if (showPoints) {
+      ctx.font = "9px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      for (const p of points) {
+        const px = N / 2 + ((p.x - cxData) / wr) * rpx;
+        const py = N / 2 - ((p.y - cyData) / wr) * rpx;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.6, 0, Math.PI * 2);
+        ctx.fillStyle = "#000000";
+        ctx.fill();
+        const label = p.value.toFixed(decimals);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(255,255,255,0.75)";
+        ctx.strokeText(label, px, py - 3);
+        ctx.fillText(label, px, py - 3);
+      }
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+    }
+  }, [points, cxData, cyData, wr, smin, smax, spacing, showPoints, decimals]);
+
 
   async function copyImage() {
     const src = canvasRef.current;
@@ -1161,7 +1186,16 @@ function HeatMap({
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-3">
+        <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={showPoints}
+            onChange={(e) => setShowPoints(e.target.checked)}
+            className="h-3.5 w-3.5 accent-primary"
+          />
+          Show data points and values
+        </label>
         <button
           type="button"
           onClick={copyImage}
@@ -1171,6 +1205,7 @@ function HeatMap({
           {copied ? "Copied" : "Copy image"}
         </button>
       </div>
+
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative" style={{ width: size, height: size }}>
           <canvas ref={canvasRef} className="rounded-md" style={{ width: size, height: size }} />
