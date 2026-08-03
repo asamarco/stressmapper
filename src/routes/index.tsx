@@ -15,18 +15,28 @@ import {
 const SAG_RMS_WARNING_THRESHOLD = 5; //the higher the stricter
 
 // Warn when RMS residual is large compared to the sag the fitted curvature actually
-// predicts across the measured span: sag ≈ |1/R| · (D/2)².
+// predicts across the wafer: sag ≈ |1/R| · (D/2)², with D the wafer width from the
+// .fimap metadata (falls back to the measured span when it is missing).
 // If RMS > sag / SAG_RMS_WARNING_THRESHOLD, a warning is raised.
-function fitSagUm(fit: SphereFit | null, points: { x: number; y: number }[]): number {
+function fitSagUm(
+  fit: SphereFit | null,
+  points: { x: number; y: number }[],
+  waferWidth?: number,
+): number {
   if (!fit || !Number.isFinite(fit.signedR) || fit.signedR === 0) return 0;
-  let maxD2 = 0;
-  for (const p of points) {
-    const dx = p.x - fit.mx;
-    const dy = p.y - fit.my;
-    const d2 = dx * dx + dy * dy;
-    if (d2 > maxD2) maxD2 = d2;
+  let halfD_mm: number;
+  if (waferWidth && waferWidth > 0) {
+    halfD_mm = waferWidth / 2;
+  } else {
+    let maxD2 = 0;
+    for (const p of points) {
+      const dx = p.x - fit.mx;
+      const dy = p.y - fit.my;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > maxD2) maxD2 = d2;
+    }
+    halfD_mm = Math.sqrt(maxD2);
   }
-  const halfD_mm = Math.sqrt(maxD2);
   const sag_mm = Math.abs(1 / fit.signedR) * halfD_mm * halfD_mm; // mm
   return sag_mm * 1000; // µm
 }
@@ -228,6 +238,8 @@ function Page() {
   }, [postParsed, preParsed, mode, E, nu, hs_um, hf_nm, useLocalThickness]);
 
   const canDifferential = !!preParsed;
+  // Wafer diameter (mm) from the post-deposition file metadata ("Wafer Width (mm)").
+  const waferWidth = postParsed?.waferWidth ?? preParsed?.waferWidth;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -528,6 +540,7 @@ function Page() {
                     unit="MPa"
                     decimals={0}
                     fileLabel="stress-map"
+                    waferWidth={waferWidth}
                   />
                 ) : (
                   <HeatMap
@@ -537,6 +550,7 @@ function Page() {
                     unit="nm"
                     decimals={1}
                     fileLabel="thickness-map"
+                    waferWidth={waferWidth}
                   />
                 )}
               </Card>
@@ -545,8 +559,8 @@ function Page() {
                 title="3D fit view"
                 action={(() => {
                   const xy = result.local.map((p) => ({ x: p.x, y: p.y }));
-                  const postSag = fitSagUm(result.fitPost, xy);
-                  const preSag = result.fitPre ? fitSagUm(result.fitPre, xy) : 0;
+                  const postSag = fitSagUm(result.fitPost, xy, waferWidth);
+                  const preSag = result.fitPre ? fitSagUm(result.fitPre, xy, waferWidth) : 0;
                   const postRmsUm = result.fitPost.rms * 1000;
                   const preRmsUm = result.fitPre ? result.fitPre.rms * 1000 : 0;
                   const postWarn = postRmsUm > postSag / SAG_RMS_WARNING_THRESHOLD;
@@ -649,14 +663,20 @@ function Page() {
                           )}
                           {(() => {
                             const xy = result.local.map((p) => ({ x: p.x, y: p.y }));
-                            let maxD2 = 0;
-                            for (const p of xy) {
-                              const dx = p.x - result.fitPost.mx;
-                              const dy = p.y - result.fitPost.my;
-                              const d2 = dx * dx + dy * dy;
-                              if (d2 > maxD2) maxD2 = d2;
+                            let halfD_mm: number;
+                            if (waferWidth && waferWidth > 0) {
+                              halfD_mm = waferWidth / 2;
+                            } else {
+                              let maxD2 = 0;
+                              for (const p of xy) {
+                                const dx = p.x - result.fitPost.mx;
+                                const dy = p.y - result.fitPost.my;
+                                const d2 = dx * dx + dy * dy;
+                                if (d2 > maxD2) maxD2 = d2;
+                              }
+                              halfD_mm = Math.sqrt(maxD2);
                             }
-                            const halfD_m = Math.sqrt(maxD2) / 1000;
+                            const halfD_m = halfD_mm / 1000;
                             const effSagUm = Number.isFinite(result.R_m_eff) && result.R_m_eff !== 0
                               ? Math.abs(1 / result.R_m_eff) * halfD_m * halfD_m * 1e6
                               : 0;
@@ -928,11 +948,14 @@ function HeatMap({
   unit,
   decimals = 0,
   fileLabel = "map",
+  waferWidth,
 }: {
   points: { x: number; y: number; value: number }[];
   unit: string;
   decimals?: number;
   fileLabel?: string;
+  /** Wafer diameter in mm; when known the map spans the full wafer. */
+  waferWidth?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [copied, setCopied] = useState(false);
@@ -952,7 +975,12 @@ function HeatMap({
     const ymax = Math.max(...ys);
     const cxData = (xmin + xmax) / 2;
     const cyData = (ymin + ymax) / 2;
-    const wr = Math.max(...points.map((p) => Math.hypot(p.x - cxData, p.y - cyData))) || 1;
+    // Map radius: the true wafer radius when the file declares "Wafer Width (mm)",
+    // otherwise the farthest measured site from the data centre.
+    const wr =
+      (waferWidth && waferWidth > 0
+        ? waferWidth / 2
+        : Math.max(...points.map((p) => Math.hypot(p.x - cxData, p.y - cyData)))) || 1;
     return {
       xmin,
       xmax,
@@ -964,7 +992,7 @@ function HeatMap({
       cyData,
       wr,
     };
-  }, [points]);
+  }, [points, waferWidth]);
 
   /**
    * Typical site-to-site spacing (median nearest-neighbour distance). Sets the
@@ -1212,8 +1240,14 @@ function HeatMap({
         </div>
         <ColorLegend min={smin} max={smax} unit={unit} decimals={decimals} />
         <div className="text-xs text-muted-foreground">
-          <div>x range: {xmin.toFixed(1)} … {xmax.toFixed(1)} mm</div>
-          <div>y range: {ymin.toFixed(1)} … {ymax.toFixed(1)} mm</div>
+          {waferWidth && waferWidth > 0 ? (
+            <div>Wafer diameter: {waferWidth.toFixed(0)} mm</div>
+          ) : (
+            <>
+              <div>x range: {xmin.toFixed(1)} … {xmax.toFixed(1)} mm</div>
+              <div>y range: {ymin.toFixed(1)} … {ymax.toFixed(1)} mm</div>
+            </>
+          )}
         </div>
       </div>
     </div>

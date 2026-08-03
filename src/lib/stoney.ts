@@ -171,6 +171,8 @@ export interface ParsedFile {
   points: DataPoint[];
   hasThickness: boolean;
   headerInfo: Record<string, string>;
+  /** Wafer diameter in mm, from the "Wafer Width (mm)" metadata line (if present). */
+  waferWidth?: number;
 }
 
 /**
@@ -242,7 +244,13 @@ export function parseFimap(text: string): ParsedFile {
   }
 
   const hasThickness = ti >= 0 && points.some((p) => p.thickness !== undefined);
-  return { points, hasThickness, headerInfo };
+
+  // Step 5 — wafer diameter from the metadata header, e.g. `"Wafer Width (mm)",200`.
+  const wwKey = Object.keys(headerInfo).find((k) => /wafer\s*width/i.test(k));
+  const wwRaw = wwKey ? Number(String(headerInfo[wwKey]).split(",")[0].trim()) : NaN;
+  const waferWidth = Number.isFinite(wwRaw) && wwRaw > 0 ? wwRaw : undefined;
+
+  return { points, hasThickness, headerInfo, waferWidth };
 }
 
 /** Minimal CSV line splitter that honors double-quoted fields. */
