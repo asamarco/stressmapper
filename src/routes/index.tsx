@@ -1304,12 +1304,45 @@ function Mesh3D({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [yaw, setYaw] = useState(0.6);
   const [pitch, setPitch] = useState(0.45);
-  const [view, setView] = useState<"post" | "pre">("post");
+  const [view, setView] = useState<"post" | "pre" | "diff">("post");
   const hasPre = !!(prePoints && prePoints.length && preFit);
-  const activePoints = view === "pre" && hasPre ? prePoints! : points;
-  const activeFit = view === "pre" && hasPre ? (preFit as SphereFit) : fit;
-  const activeValues = view === "pre" && hasPre ? activePoints.map((p) => p.z) : values;
-  const activeUnit = view === "pre" && hasPre ? "mm (height)" : valueUnit;
+
+  // Point-by-point height difference (post − pre) with its own biquadratic fit.
+  const diff = useMemo(() => {
+    if (!hasPre) return null;
+    const pre = prePoints!;
+    const out: { x: number; y: number; z: number }[] = [];
+    for (const p of points) {
+      let bestD = Infinity;
+      let bestZ = NaN;
+      for (const q of pre) {
+        const d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          bestZ = q.z;
+        }
+      }
+      if (Math.sqrt(bestD) <= 1 && Number.isFinite(bestZ)) out.push({ x: p.x, y: p.y, z: p.z - bestZ });
+    }
+    if (out.length < 6) return null;
+    try {
+      return { pts: out, fit: fitSphere(out) };
+    } catch {
+      return null;
+    }
+  }, [points, prePoints, hasPre]);
+
+  const hasDiff = !!diff;
+  const effView = view === "diff" && !hasDiff ? "post" : view === "pre" && !hasPre ? "post" : view;
+  const activePoints = effView === "pre" ? prePoints! : effView === "diff" ? diff!.pts : points;
+  const activeFit = effView === "pre" ? (preFit as SphereFit) : effView === "diff" ? diff!.fit : fit;
+  const activeValues =
+    effView === "pre"
+      ? activePoints.map((p) => p.z)
+      : effView === "diff"
+        ? activePoints.map((p) => p.z * 1000)
+        : values;
+  const activeUnit = effView === "pre" ? "mm (height)" : effView === "diff" ? "µm (Δheight)" : valueUnit;
   const dragRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
   const W = 520;
   const H = 420;
@@ -1482,14 +1515,14 @@ function Mesh3D({
     ctx.fillStyle = "#64748b";
     ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
     ctx.fillText(
-      `${view === "pre" ? "Pre" : "Post"}: R = ${fmtRadius(activeFit.signedR / 1000)} m · RMS ${(activeFit.rms * 1000).toFixed(3)} µm`,
+      `${effView === "pre" ? "Pre" : effView === "diff" ? "Diff" : "Post"}: R = ${fmtRadius(activeFit.signedR / 1000)} m · RMS ${(activeFit.rms * 1000).toFixed(3)} µm`,
       10,
       16,
     );
     ctx.fillText(`z exaggeration ≈ ${((data.rw / data.zh) * 0.55).toFixed(0)}×`, 10, 32);
     ctx.fillStyle = "#94a3b8";
     ctx.fillText("drag to rotate · points colored by " + activeUnit, 10, H - 10);
-  }, [data, yaw, pitch, activeFit, activeUnit, view]);
+  }, [data, yaw, pitch, activeFit, activeUnit, effView]);
 
   function onMouseDown(e: React.MouseEvent) {
     dragRef.current = { x: e.clientX, y: e.clientY, yaw, pitch };
@@ -1518,20 +1551,22 @@ function Mesh3D({
     <div className="flex flex-col gap-2">
       {hasPre && (
         <div className="inline-flex rounded-md border border-border p-0.5 text-xs w-fit">
-          <button
-            type="button"
-            onClick={() => setView("post")}
-            className={`px-2.5 py-1 rounded-sm transition ${view === "post" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}
-          >
-            Post
-          </button>
-          <button
-            type="button"
-            onClick={() => setView("pre")}
-            className={`px-2.5 py-1 rounded-sm transition ${view === "pre" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}
-          >
-            Pre
-          </button>
+          {([
+            { key: "post" as const, label: "Post", enabled: true },
+            { key: "pre" as const, label: "Pre", enabled: true },
+            { key: "diff" as const, label: "Diff", enabled: hasDiff },
+          ]).map((b) => (
+            <button
+              key={b.key}
+              type="button"
+              disabled={!b.enabled}
+              title={b.enabled ? undefined : "No matching pre/post sites for a difference map"}
+              onClick={() => setView(b.key)}
+              className={`px-2.5 py-1 rounded-sm transition ${effView === b.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"} ${b.enabled ? "" : "opacity-50 cursor-not-allowed"}`}
+            >
+              {b.label}
+            </button>
+          ))}
         </div>
       )}
       <canvas
